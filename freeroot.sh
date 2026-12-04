@@ -1,7 +1,10 @@
 #!/usr/bin/env bash
 set -Eeuo pipefail
 
-REPO_DIR="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)"
+SCRIPT_PATH="${BASH_SOURCE[0]}"
+if [[ "$SCRIPT_PATH" != /* ]]; then SCRIPT_PATH="$PWD/$SCRIPT_PATH"; fi
+REPO_DIR="${SCRIPT_PATH%/*}"
+REPO_DIR="$(cd "$REPO_DIR" && pwd -P)"
 RETRY_COUNT=3
 WORK_DIR=""
 STAGE_DIR=""
@@ -15,12 +18,51 @@ trap cleanup EXIT
 trap 'exit 130' INT
 trap 'exit 143' TERM
 
-for required_command in curl tar sha256sum grep mktemp find; do
+if [[ "$(uname -s)" != Linux ]]; then
+  say_error 'Freeroot requires a Linux host kernel.'
+  exit 1
+fi
+
+for required_command in tar mktemp find; do
   if ! command -v "$required_command" >/dev/null 2>&1; then
     say_error "Required command not found: $required_command"
     exit 1
   fi
 done
+
+if command -v curl >/dev/null 2>&1; then
+  DOWNLOADER="curl"
+elif command -v wget >/dev/null 2>&1; then
+  DOWNLOADER="wget"
+else
+  say_error 'Install curl or wget to download Ubuntu Base.'
+  exit 1
+fi
+
+if command -v sha256sum >/dev/null 2>&1; then
+  HASH_TOOL="sha256sum"
+elif command -v shasum >/dev/null 2>&1; then
+  HASH_TOOL="shasum"
+else
+  say_error 'Install sha256sum or shasum to verify Ubuntu Base downloads.'
+  exit 1
+fi
+
+download_file() {
+  local url="$1" output="$2" attempt
+  for ((attempt = 1; attempt <= RETRY_COUNT; attempt++)); do
+    rm -f -- "$output"
+    if [[ "$DOWNLOADER" == curl ]]; then
+      if curl --fail --location --silent --show-error --connect-timeout 20 "$url" --output "$output"; then
+        return 0
+      fi
+    elif wget -O "$output" "$url"; then
+      return 0
+    fi
+    if (( attempt < RETRY_COUNT )); then sleep 2; fi
+  done
+  return 1
+}
 
 case "$(uname -m)" in
   x86_64|amd64) PROOT_ARCH="amd64"; UBUNTU_ARCH="amd64" ;;
@@ -32,6 +74,10 @@ esac
 PROOT_BIN="$REPO_DIR/proot-$PROOT_ARCH"
 if [[ ! -f "$PROOT_BIN" || ! -x "$PROOT_BIN" ]]; then
   say_error "Missing executable Proot binary: $PROOT_BIN"
+  exit 1
+fi
+if ! "$PROOT_BIN" --help >/dev/null 2>&1; then
+  say_error "The bundled Proot binary cannot execute on this Linux host: $PROOT_BIN"
   exit 1
 fi
 
@@ -54,7 +100,16 @@ MARKER="$ROOTFS_DIR/.freeroot-version"
 EXPECTED_MARKER="$UBUNTU_VERSION $UBUNTU_ARCH"
 ARCHIVE_NAME="ubuntu-base-${UBUNTU_RELEASE}-base-${UBUNTU_ARCH}.tar.gz"
 BASE_URL="https://cdimage.ubuntu.com/ubuntu-base/releases/$UBUNTU_VERSION/release/$ARCHIVE_NAME"
-CHECKSUMS_URL="https://cdimage.ubuntu.com/ubuntu-base/releases/$UBUNTU_VERSION/release/SHA256SUMS"
+
+case "$UBUNTU_RELEASE:$UBUNTU_ARCH" in
+  22.04.5:amd64) EXPECTED_CHECKSUM="242cd8898b33ea806ef5f13b1076ed7c76f9f989d18384452f7166692438ff1a" ;;
+  22.04.5:arm64) EXPECTED_CHECKSUM="075d4abd2817a5023ab0a82f5cb314c5ec0aa64a9c0b40fd3154ca3bfdae979f" ;;
+  22.04.5:armhf) EXPECTED_CHECKSUM="fd77cb0659326b75c08ce06b6b8649d2e13ef9a704a8e9212fec32cb97d42add" ;;
+  24.04.5:amd64) EXPECTED_CHECKSUM="e77b6f10c2590cef872b33ee9f635a0e3fd1f57fb074c0e52b5c7f56147a0c86" ;;
+  24.04.5:arm64) EXPECTED_CHECKSUM="a91d5a93010193712d346d761372b7c9db6dfcf093893161c64ca107f05914f2" ;;
+  24.04.5:armhf) EXPECTED_CHECKSUM="4fcee4d278f1c5232e085a021a85e4c6cef3853557a88d98ff380b5e5d5841bb" ;;
+  *) say_error "No pinned Ubuntu Base checksum is available for $UBUNTU_RELEASE/$UBUNTU_ARCH."; exit 1 ;;
+esac
 
 if [[ -f "$MARKER" ]]; then
   stored_marker="$(<"$MARKER")"
@@ -88,17 +143,21 @@ if [[ ! -f "$MARKER" ]]; then
   WORK_DIR="$(mktemp -d "${TMPDIR:-/tmp}/freeroot.XXXXXXXX")"
   STAGE_DIR="$(mktemp -d "$REPO_DIR/.freeroot-install.XXXXXXXX")"
   printf 'Downloading Ubuntu Base %s for %s...\n' "$UBUNTU_VERSION" "$UBUNTU_ARCH"
-  curl --fail --location --retry "$RETRY_COUNT" --connect-timeout 20 "$BASE_URL" --output "$WORK_DIR/$ARCHIVE_NAME"
-  curl --fail --location --retry "$RETRY_COUNT" --connect-timeout 20 "$CHECKSUMS_URL" --output "$WORK_DIR/SHA256SUMS"
-
-  checksum_line="$(grep -F " *$ARCHIVE_NAME" "$WORK_DIR/SHA256SUMS" || true)"
-  checksum_count="$(grep -F -c " *$ARCHIVE_NAME" "$WORK_DIR/SHA256SUMS" || true)"
-  if [[ "$checksum_count" != 1 || -z "$checksum_line" ]]; then
-    say_error "No unique official checksum was found for $ARCHIVE_NAME."
+  if ! download_file "$BASE_URL" "$WORK_DIR/$ARCHIVE_NAME"; then
+    say_error "Could not download Ubuntu Base: $BASE_URL"
     exit 1
   fi
-  printf '%s\n' "$checksum_line" > "$WORK_DIR/archive.sha256"
-  if ! (cd "$WORK_DIR" && sha256sum --check --status archive.sha256); then
+  if [[ ! "$EXPECTED_CHECKSUM" =~ ^[[:xdigit:]]{64}$ ]]; then
+    say_error "The pinned checksum is malformed for $ARCHIVE_NAME."
+    exit 1
+  fi
+  if [[ "$HASH_TOOL" == sha256sum ]]; then
+    actual_checksum="$(sha256sum "$WORK_DIR/$ARCHIVE_NAME")"
+  else
+    actual_checksum="$(shasum -a 256 "$WORK_DIR/$ARCHIVE_NAME")"
+  fi
+  actual_checksum="${actual_checksum%% *}"
+  if [[ "$actual_checksum" != "$EXPECTED_CHECKSUM" ]]; then
     say_error 'Ubuntu Base checksum verification failed; the archive was not extracted.'
     exit 1
   fi
@@ -131,12 +190,21 @@ fi
 
 mkdir -p "$ROOTFS_DIR/root"
 printf '\nStarting Ubuntu %s with Proot (%s)...\n' "$UBUNTU_VERSION" "$PROOT_ARCH"
+PROOT_ARGS=("--rootfs=$ROOTFS_DIR" -0 -w /root)
+for host_mount in /dev /proc /sys; do
+  if [[ -d "$host_mount" ]]; then PROOT_ARGS+=(-b "$host_mount"); fi
+done
+PROOT_ARGS+=(--kill-on-exit)
+if [[ ! -x "$ROOTFS_DIR/usr/bin/true" ]]; then
+  say_error "The Ubuntu rootfs is missing /usr/bin/true and cannot be preflighted: $ROOTFS_DIR"
+  exit 1
+fi
+if ! preflight_output="$("$PROOT_BIN" "${PROOT_ARGS[@]}" /usr/bin/true 2>&1)"; then
+  printf '%s\n' "$preflight_output" >&2
+  say_error 'Proot could not start a guest process. Check that the Linux kernel permits ptrace and that this environment does not restrict Proot.'
+  exit 1
+fi
 cleanup
 WORK_DIR=""
 trap - EXIT INT TERM
-exec "$PROOT_BIN" \
-  --rootfs="$ROOTFS_DIR" \
-  -0 -w /root \
-  -b /dev -b /sys -b /proc \
-  --kill-on-exit \
-  /bin/bash --login
+exec "$PROOT_BIN" "${PROOT_ARGS[@]}" /bin/bash --login
