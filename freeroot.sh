@@ -9,7 +9,8 @@ say_error() { printf 'Lỗi: %s\n' "$*" >&2; }
 case "$(uname -m)" in
   x86_64|amd64) PROOT_ARCH="amd64"; UBUNTU_ARCH="amd64" ;;
   aarch64|arm64) PROOT_ARCH="aarch64"; UBUNTU_ARCH="arm64" ;;
-  *) say_error "Kiến trúc CPU không được hỗ trợ: $(uname -m) (chỉ hỗ trợ x86_64 và aarch64)."; exit 1 ;;
+  armv7l|armv8l) PROOT_ARCH="armv7"; UBUNTU_ARCH="armhf" ;;
+  *) say_error "Kiến trúc CPU không được hỗ trợ: $(uname -m) (hỗ trợ x86_64, aarch64 và ARM 32-bit ARMv7)."; exit 1 ;;
 esac
 
 PROOT_BIN="$REPO_DIR/proot-$PROOT_ARCH"

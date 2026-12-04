@@ -9,7 +9,7 @@ Freeroot is a shell script for running an Ubuntu userspace environment with Proo
 - Bash shell
 - Internet connection
 - `curl` and `tar`
-- Supported CPU architecture: `x86_64` (amd64) or `aarch64` (arm64)
+- Supported CPU architectures: `x86_64` (amd64), `aarch64` (arm64), and 32-bit ARMv7 (`armhf`)
 - Enough free storage to download and extract Ubuntu Base
 
 ## Installation
@@ -36,8 +36,9 @@ To reinstall a version, back up any files you need and remove only its correspon
 
 - `x86_64` (amd64), using `proot-amd64`
 - `aarch64` (arm64), using `proot-aarch64`
+- 32-bit ARMv7 (`armhf`), using `proot-armv7`
 
-The repository also includes `proot-x86_64`, an alternate x86-64 Proot binary from the Foxytoux-based upstream repository.
+The repository also includes `proot-x86_64`, an alternate x86-64 Proot binary from the Foxytoux-based upstream repository. Ubuntu Base does not provide an `i386` root filesystem for these releases, so 32-bit x86 is not supported.
 
 ## License
 
@@ -45,7 +46,7 @@ Freeroot is released under the MIT License. See [LICENSE](LICENSE) for license a
 
 ## Credits
 
-The Proot launcher approach is based on [foxytouxxx/freeroot](https://github.com/foxytouxxx/freeroot) and [Mytai20100/freeroot](https://github.com/Mytai20100/freeroot). The `proot-amd64` and `proot-aarch64` binaries are redistributed from [Mytai20100/freeroot](https://github.com/Mytai20100/freeroot). The alternate `proot-x86_64` binary is from [foxytouxxx/freeroot](https://github.com/foxytouxxx/freeroot).
+The Proot launcher approach is based on [foxytouxxx/freeroot](https://github.com/foxytouxxx/freeroot) and [Mytai20100/freeroot](https://github.com/Mytai20100/freeroot). The `proot-amd64`, `proot-aarch64`, and `proot-armv7` binaries are redistributed from [Mytai20100/freeroot](https://github.com/Mytai20100/freeroot). The alternate `proot-x86_64` binary is from [foxytouxxx/freeroot](https://github.com/foxytouxxx/freeroot).
 
 ## Note
 
