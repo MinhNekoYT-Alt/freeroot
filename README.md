@@ -34,8 +34,10 @@ To reinstall a version, back up any files you need and remove only its correspon
 
 ## Supported Architectures
 
-- `x86_64` (amd64)
-- `aarch64` (arm64)
+- `x86_64` (amd64), using `proot-amd64`
+- `aarch64` (arm64), using `proot-aarch64`
+
+The repository also includes `proot-x86_64`, an alternate x86-64 Proot binary from the Foxytoux-based upstream repository.
 
 ## License
 
@@ -43,7 +45,7 @@ Freeroot is released under the MIT License. See [LICENSE](LICENSE) for license a
 
 ## Credits
 
-The Proot launcher approach is based on [foxytouxxx/freeroot](https://github.com/foxytouxxx/freeroot) and [Mytai20100/freeroot](https://github.com/Mytai20100/freeroot). The architecture-specific Proot binaries are redistributed from [Mytai20100/freeroot](https://github.com/Mytai20100/freeroot).
+The Proot launcher approach is based on [foxytouxxx/freeroot](https://github.com/foxytouxxx/freeroot) and [Mytai20100/freeroot](https://github.com/Mytai20100/freeroot). The `proot-amd64` and `proot-aarch64` binaries are redistributed from [Mytai20100/freeroot](https://github.com/Mytai20100/freeroot). The alternate `proot-x86_64` binary is from [foxytouxxx/freeroot](https://github.com/foxytouxxx/freeroot).
 
 ## Note
 

@@ -21,8 +21,9 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 
 Third-party components:
-- proot-x86_64 and proot-aarch64 are redistributed from
+- proot-amd64 and proot-aarch64 are redistributed from
   https://github.com/Mytai20100/freeroot. Preserve the attribution and license
   notices from that upstream project when redistributing these binaries.
+- proot-x86_64 is redistributed from https://github.com/foxytouxxx/freeroot.
 - This project is based in part on the shell installer approach in
   https://github.com/foxytouxxx/freeroot and https://github.com/Mytai20100/freeroot.

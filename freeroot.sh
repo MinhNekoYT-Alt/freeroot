@@ -7,7 +7,7 @@ RETRY_COUNT=3
 say_error() { printf 'Lỗi: %s\n' "$*" >&2; }
 
 case "$(uname -m)" in
-  x86_64|amd64) PROOT_ARCH="x86_64"; UBUNTU_ARCH="amd64" ;;
+  x86_64|amd64) PROOT_ARCH="amd64"; UBUNTU_ARCH="amd64" ;;
   aarch64|arm64) PROOT_ARCH="aarch64"; UBUNTU_ARCH="arm64" ;;
   *) say_error "Kiến trúc CPU không được hỗ trợ: $(uname -m) (chỉ hỗ trợ x86_64 và aarch64)."; exit 1 ;;
 esac
