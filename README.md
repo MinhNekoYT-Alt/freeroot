@@ -1,34 +1,50 @@
-# Freeroot
+# Freeroot Installer
 
-Trình chạy Ubuntu trong môi trường người dùng bằng Proot. Khi chạy `freeroot.sh`, bạn chọn Ubuntu 22.04 LTS hoặc Ubuntu 24.04 LTS; root filesystem của từng phiên bản được lưu riêng nên có thể giữ cả hai.
+## Overview
 
-## Yêu cầu
+Freeroot is a shell script for running an Ubuntu userspace environment with Proot. When you start `freeroot.sh`, choose Ubuntu 22.04 LTS or Ubuntu 24.04 LTS. Each version is installed in its own directory, so you can keep both root filesystems on the same device.
 
-- Linux hoặc Android/Termux có Bash, `curl`, `tar` và kết nối Internet.
-- Kiến trúc `x86_64` hoặc `aarch64`.
-- Đủ dung lượng trống để tải và giải nén Ubuntu Base.
+## Prerequisites
 
-## Chạy
+- Bash shell
+- Internet connection
+- `curl` and `tar`
+- Supported CPU architecture: `x86_64` (amd64) or `aarch64` (arm64)
+- Enough free storage to download and extract Ubuntu Base
+
+## Installation
+
+Clone the repository and enter its directory:
+
+```sh
+git clone https://github.com/MinhNekoYT-Alt/freeroot.git
+cd freeroot
+```
+
+Make the launcher executable and run it:
 
 ```sh
 chmod +x freeroot.sh
 ./freeroot.sh
 ```
 
-Chọn `1` để chạy Ubuntu 22.04 hoặc `2` để chạy Ubuntu 24.04. Lần đầu, script tải Ubuntu Base chính thức và cài vào `ubuntu-22.04/` hoặc `ubuntu-24.04/`. Những lần tiếp theo, root filesystem đã cài sẽ được dùng lại.
+Choose `1` for Ubuntu 22.04 or `2` for Ubuntu 24.04. On the first run, the script downloads the matching official Ubuntu Base archive and extracts it to `ubuntu-22.04/` or `ubuntu-24.04/`. Later runs reuse the installed root filesystem. Type `exit` inside Ubuntu to leave the environment.
 
-Để vào lại môi trường, chạy `freeroot.sh` và chọn đúng phiên bản. Thoát shell Ubuntu bằng lệnh `exit`. Để cài mới một phiên bản, trước tiên sao lưu dữ liệu rồi xóa đúng thư mục `ubuntu-22.04/` hoặc `ubuntu-24.04/` tương ứng.
+To reinstall a version, back up any files you need and remove only its corresponding directory (`ubuntu-22.04/` or `ubuntu-24.04/`) before running the launcher again.
 
-## Cấu trúc chính
+## Supported Architectures
 
-```text
-freeroot.sh
-proot-x86_64
-proot-aarch64
-```
+- `x86_64` (amd64)
+- `aarch64` (arm64)
 
-Các file `proot-*` là binary dựng sẵn lấy từ [Mytai20100/freeroot](https://github.com/Mytai20100/freeroot). Ý tưởng và cách chạy dựa trên [foxytouxxx/freeroot](https://github.com/foxytouxxx/freeroot) và repo của Mytai20100. Vui lòng xem các giấy phép và ghi nhận tác giả trong `LICENSE` và repo nguồn trước khi phân phối lại.
+## License
 
-## Ghi chú
+Freeroot is released under the MIT License. See [LICENSE](LICENSE) for license and third-party notices.
 
-Proot mô phỏng quyền root trong không gian người dùng; nó không cấp quyền root của hệ điều hành máy chủ. Môi trường này phù hợp cho học tập và thử nghiệm. Tránh lưu dữ liệu quan trọng duy nhất trong root filesystem.
+## Credits
+
+The Proot launcher approach is based on [foxytouxxx/freeroot](https://github.com/foxytouxxx/freeroot) and [Mytai20100/freeroot](https://github.com/Mytai20100/freeroot). The architecture-specific Proot binaries are redistributed from [Mytai20100/freeroot](https://github.com/Mytai20100/freeroot).
+
+## Note
+
+Proot provides a root-like userspace environment; it does not grant root privileges on the host operating system. This project is intended for learning and experimentation. Use it at your own risk and keep backups of important data.
