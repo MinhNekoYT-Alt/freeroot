@@ -35,7 +35,7 @@ if command -v curl >/dev/null 2>&1; then
 elif command -v wget >/dev/null 2>&1; then
   DOWNLOADER="wget"
 else
-  say_error 'Install curl or wget to download Ubuntu Base.'
+  say_error 'Install curl or wget to download a root filesystem.'
   exit 1
 fi
 
@@ -44,7 +44,7 @@ if command -v sha256sum >/dev/null 2>&1; then
 elif command -v shasum >/dev/null 2>&1; then
   HASH_TOOL="shasum"
 else
-  say_error 'Install sha256sum or shasum to verify Ubuntu Base downloads.'
+  say_error 'Install sha256sum or shasum to verify root filesystem downloads.'
   exit 1
 fi
 
@@ -65,9 +65,9 @@ download_file() {
 }
 
 case "$(uname -m)" in
-  x86_64|amd64) PROOT_ARCH="amd64"; UBUNTU_ARCH="amd64" ;;
-  aarch64|arm64) PROOT_ARCH="aarch64"; UBUNTU_ARCH="arm64" ;;
-  armv7l|armv8l) PROOT_ARCH="armv7"; UBUNTU_ARCH="armhf" ;;
+  x86_64|amd64) PROOT_ARCH="amd64"; UBUNTU_ARCH="amd64"; DEBIAN_ARCH="amd64"; DEBIAN_ARTIFACT_ARCH="amd64" ;;
+  aarch64|arm64) PROOT_ARCH="aarch64"; UBUNTU_ARCH="arm64"; DEBIAN_ARCH="arm64"; DEBIAN_ARTIFACT_ARCH="arm64v8" ;;
+  armv7l|armv8l) PROOT_ARCH="armv7"; UBUNTU_ARCH="armhf"; DEBIAN_ARCH="armhf"; DEBIAN_ARTIFACT_ARCH="arm32v7" ;;
   *) say_error "Unsupported CPU architecture: $(uname -m). Supported: x86_64, aarch64, and 32-bit ARMv7."; exit 1 ;;
 esac
 
@@ -81,46 +81,68 @@ if ! "$PROOT_BIN" --help >/dev/null 2>&1; then
   exit 1
 fi
 
-printf '\nFreeroot - choose an Ubuntu release\n'
+printf '\nFreeroot - choose a Linux distribution\n'
 printf '  1) Ubuntu 22.04 LTS\n'
 printf '  2) Ubuntu 24.04 LTS\n'
-if ! read -r -p 'Choice [1-2]: ' choice; then
+printf '  3) Debian 12 (Bookworm)\n'
+printf '  4) Debian 13 (Trixie)\n'
+if ! read -r -p 'Choice [1-4]: ' choice; then
   say_error 'No choice was entered.'
   exit 2
 fi
 
 case "$choice" in
-  1) UBUNTU_VERSION="22.04"; UBUNTU_RELEASE="22.04.5" ;;
-  2) UBUNTU_VERSION="24.04"; UBUNTU_RELEASE="24.04.5" ;;
-  *) say_error 'Invalid choice. Run the script again and select 1 or 2.'; exit 2 ;;
+  1)
+    DISTRO_ID="ubuntu"; DISTRO_NAME="Ubuntu"; DISTRO_VERSION="22.04"
+    UBUNTU_RELEASE="22.04.5"; DISTRO_ARCH="$UBUNTU_ARCH"
+    ROOTFS_DIR="$REPO_DIR/ubuntu-$DISTRO_VERSION"; EXPECTED_MARKER="$DISTRO_VERSION $DISTRO_ARCH"
+    ARCHIVE_NAME="ubuntu-base-${UBUNTU_RELEASE}-base-${DISTRO_ARCH}.tar.gz"
+    BASE_URL="https://cdimage.ubuntu.com/ubuntu-base/releases/$DISTRO_VERSION/release/$ARCHIVE_NAME"
+    ARCHIVE_FORMAT="gz"
+    case "$UBUNTU_RELEASE:$DISTRO_ARCH" in
+      22.04.5:amd64) EXPECTED_CHECKSUM="242cd8898b33ea806ef5f13b1076ed7c76f9f989d18384452f7166692438ff1a" ;;
+      22.04.5:arm64) EXPECTED_CHECKSUM="075d4abd2817a5023ab0a82f5cb314c5ec0aa64a9c0b40fd3154ca3bfdae979f" ;;
+      22.04.5:armhf) EXPECTED_CHECKSUM="fd77cb0659326b75c08ce06b6b8649d2e13ef9a704a8e9212fec32cb97d42add" ;;
+      *) say_error "No pinned Ubuntu Base checksum is available for $UBUNTU_RELEASE/$DISTRO_ARCH."; exit 1 ;;
+    esac
+    ;;
+  2)
+    DISTRO_ID="ubuntu"; DISTRO_NAME="Ubuntu"; DISTRO_VERSION="24.04"
+    UBUNTU_RELEASE="24.04.5"; DISTRO_ARCH="$UBUNTU_ARCH"
+    ROOTFS_DIR="$REPO_DIR/ubuntu-$DISTRO_VERSION"; EXPECTED_MARKER="$DISTRO_VERSION $DISTRO_ARCH"
+    ARCHIVE_NAME="ubuntu-base-${UBUNTU_RELEASE}-base-${DISTRO_ARCH}.tar.gz"
+    BASE_URL="https://cdimage.ubuntu.com/ubuntu-base/releases/$DISTRO_VERSION/release/$ARCHIVE_NAME"
+    ARCHIVE_FORMAT="gz"
+    case "$UBUNTU_RELEASE:$DISTRO_ARCH" in
+      24.04.5:amd64) EXPECTED_CHECKSUM="e77b6f10c2590cef872b33ee9f635a0e3fd1f57fb074c0e52b5c7f56147a0c86" ;;
+      24.04.5:arm64) EXPECTED_CHECKSUM="a91d5a93010193712d346d761372b7c9db6dfcf093893161c64ca107f05914f2" ;;
+      24.04.5:armhf) EXPECTED_CHECKSUM="4fcee4d278f1c5232e085a021a85e4c6cef3853557a88d98ff380b5e5d5841bb" ;;
+      *) say_error "No pinned Ubuntu Base checksum is available for $UBUNTU_RELEASE/$DISTRO_ARCH."; exit 1 ;;
+    esac
+    ;;
+  3|4)
+    DISTRO_ID="debian"; DISTRO_NAME="Debian"; DISTRO_ARCH="$DEBIAN_ARCH"
+    if [[ "$choice" == 3 ]]; then DISTRO_VERSION="12"; DEBIAN_SUITE="bookworm"; else DISTRO_VERSION="13"; DEBIAN_SUITE="trixie"; fi
+    ROOTFS_DIR="$REPO_DIR/debian-$DISTRO_VERSION"; EXPECTED_MARKER="Debian $DISTRO_VERSION $DISTRO_ARCH"
+    ARCHIVE_NAME="debian-${DISTRO_VERSION}-${DISTRO_ARCH}.tar.xz"; ARCHIVE_FORMAT="xz"
+    BASE_URL="https://doi-janky.infosiftr.net/job/tianon/job/debuerreotype/job/$DEBIAN_ARTIFACT_ARCH/lastSuccessfulBuild/artifact/$DEBIAN_SUITE/rootfs.tar.xz"
+    CHECKSUM_URL="https://raw.githubusercontent.com/debuerreotype/docker-debian-artifacts/dist-$DEBIAN_ARTIFACT_ARCH/$DEBIAN_SUITE/rootfs.tar.xz.sha256"
+    EXPECTED_CHECKSUM=""
+    ;;
+  *) say_error 'Invalid choice. Run the script again and select 1, 2, 3, or 4.'; exit 2 ;;
 esac
 
-ROOTFS_DIR="$REPO_DIR/ubuntu-$UBUNTU_VERSION"
 MARKER="$ROOTFS_DIR/.freeroot-version"
-EXPECTED_MARKER="$UBUNTU_VERSION $UBUNTU_ARCH"
-ARCHIVE_NAME="ubuntu-base-${UBUNTU_RELEASE}-base-${UBUNTU_ARCH}.tar.gz"
-BASE_URL="https://cdimage.ubuntu.com/ubuntu-base/releases/$UBUNTU_VERSION/release/$ARCHIVE_NAME"
-
-case "$UBUNTU_RELEASE:$UBUNTU_ARCH" in
-  22.04.5:amd64) EXPECTED_CHECKSUM="242cd8898b33ea806ef5f13b1076ed7c76f9f989d18384452f7166692438ff1a" ;;
-  22.04.5:arm64) EXPECTED_CHECKSUM="075d4abd2817a5023ab0a82f5cb314c5ec0aa64a9c0b40fd3154ca3bfdae979f" ;;
-  22.04.5:armhf) EXPECTED_CHECKSUM="fd77cb0659326b75c08ce06b6b8649d2e13ef9a704a8e9212fec32cb97d42add" ;;
-  24.04.5:amd64) EXPECTED_CHECKSUM="e77b6f10c2590cef872b33ee9f635a0e3fd1f57fb074c0e52b5c7f56147a0c86" ;;
-  24.04.5:arm64) EXPECTED_CHECKSUM="a91d5a93010193712d346d761372b7c9db6dfcf093893161c64ca107f05914f2" ;;
-  24.04.5:armhf) EXPECTED_CHECKSUM="4fcee4d278f1c5232e085a021a85e4c6cef3853557a88d98ff380b5e5d5841bb" ;;
-  *) say_error "No pinned Ubuntu Base checksum is available for $UBUNTU_RELEASE/$UBUNTU_ARCH."; exit 1 ;;
-esac
-
 if [[ -f "$MARKER" ]]; then
   stored_marker="$(<"$MARKER")"
-  if [[ "$stored_marker" == "$UBUNTU_VERSION" ]]; then
+  if [[ "$DISTRO_ID" == ubuntu && "$stored_marker" == "$DISTRO_VERSION" ]]; then
     # Migrate root filesystems created by older Freeroot versions, but only
     # when their bundled Proot can run on this host architecture.
     old_proot="$ROOTFS_DIR/usr/local/bin/proot"
     if [[ -x "$old_proot" ]] && "$old_proot" --help >/dev/null 2>&1; then
       printf '%s\n' "$EXPECTED_MARKER" > "$MARKER"
     else
-      say_error "The existing Ubuntu $UBUNTU_VERSION rootfs has no verifiable architecture. Back it up and reinstall it for $UBUNTU_ARCH, or restore it on its original architecture. No files were deleted."
+      say_error "The existing Ubuntu $DISTRO_VERSION rootfs has no verifiable architecture. Back it up and reinstall it for $DISTRO_ARCH, or restore it on its original architecture. No files were deleted."
       exit 1
     fi
   elif [[ "$stored_marker" != "$EXPECTED_MARKER" ]]; then
@@ -140,15 +162,26 @@ elif [[ -e "$ROOTFS_DIR" ]]; then
 fi
 
 if [[ ! -f "$MARKER" ]]; then
+  if [[ "$ARCHIVE_FORMAT" == xz ]] && ! command -v xz >/dev/null 2>&1; then
+    say_error 'Install xz (XZ Utils) to unpack the Debian root filesystem.'
+    exit 1
+  fi
   WORK_DIR="$(mktemp -d "${TMPDIR:-/tmp}/freeroot.XXXXXXXX")"
   STAGE_DIR="$(mktemp -d "$REPO_DIR/.freeroot-install.XXXXXXXX")"
-  printf 'Downloading Ubuntu Base %s for %s...\n' "$UBUNTU_VERSION" "$UBUNTU_ARCH"
+  printf 'Downloading %s %s rootfs for %s...\n' "$DISTRO_NAME" "$DISTRO_VERSION" "$DISTRO_ARCH"
+  if [[ "$DISTRO_ID" == debian ]]; then
+    if ! download_file "$CHECKSUM_URL" "$WORK_DIR/$ARCHIVE_NAME.sha256"; then
+      say_error "Could not download the Debian rootfs checksum: $CHECKSUM_URL"
+      exit 1
+    fi
+    IFS= read -r EXPECTED_CHECKSUM < "$WORK_DIR/$ARCHIVE_NAME.sha256" || true
+  fi
   if ! download_file "$BASE_URL" "$WORK_DIR/$ARCHIVE_NAME"; then
-    say_error "Could not download Ubuntu Base: $BASE_URL"
+    say_error "Could not download the $DISTRO_NAME rootfs: $BASE_URL"
     exit 1
   fi
   if [[ ! "$EXPECTED_CHECKSUM" =~ ^[[:xdigit:]]{64}$ ]]; then
-    say_error "The pinned checksum is malformed for $ARCHIVE_NAME."
+    say_error "The expected SHA256 checksum is missing or malformed for $ARCHIVE_NAME."
     exit 1
   fi
   if [[ "$HASH_TOOL" == sha256sum ]]; then
@@ -158,12 +191,16 @@ if [[ ! -f "$MARKER" ]]; then
   fi
   actual_checksum="${actual_checksum%% *}"
   if [[ "$actual_checksum" != "$EXPECTED_CHECKSUM" ]]; then
-    say_error 'Ubuntu Base checksum verification failed; the archive was not extracted.'
+    say_error "$DISTRO_NAME rootfs checksum verification failed; the archive was not extracted."
     exit 1
   fi
 
-  printf 'Extracting Ubuntu Base...\n'
-  tar -xzf "$WORK_DIR/$ARCHIVE_NAME" -C "$STAGE_DIR"
+  printf 'Extracting %s rootfs...\n' "$DISTRO_NAME"
+  if [[ "$ARCHIVE_FORMAT" == xz ]]; then
+    xz -dc "$WORK_DIR/$ARCHIVE_NAME" | tar -xf - -C "$STAGE_DIR"
+  else
+    tar -xzf "$WORK_DIR/$ARCHIVE_NAME" -C "$STAGE_DIR"
+  fi
   mkdir -p "$STAGE_DIR/root" "$STAGE_DIR/usr/local/bin" "$STAGE_DIR/etc"
   rm -f "$STAGE_DIR/etc/resolv.conf"
   printf 'nameserver 1.1.1.1\nnameserver 1.0.0.1\n' > "$STAGE_DIR/etc/resolv.conf"
@@ -175,11 +212,11 @@ if [[ ! -f "$MARKER" ]]; then
   fi
   mv -- "$STAGE_DIR" "$ROOTFS_DIR"
   STAGE_DIR=""
-  printf 'Ubuntu %s is installed.\n' "$UBUNTU_VERSION"
+  printf '%s %s is installed.\n' "$DISTRO_NAME" "$DISTRO_VERSION"
 fi
 
 if [[ ! -x "$ROOTFS_DIR/bin/bash" ]]; then
-  say_error "The Ubuntu rootfs is missing /bin/bash and cannot be started: $ROOTFS_DIR. Back it up before reinstalling."
+  say_error "The $DISTRO_NAME rootfs is missing /bin/bash and cannot be started: $ROOTFS_DIR. Back it up before reinstalling."
   exit 1
 fi
 if [[ ! -s "$ROOTFS_DIR/etc/resolv.conf" ]]; then
@@ -189,14 +226,14 @@ if [[ ! -s "$ROOTFS_DIR/etc/resolv.conf" ]]; then
 fi
 
 mkdir -p "$ROOTFS_DIR/root"
-printf '\nStarting Ubuntu %s with Proot (%s)...\n' "$UBUNTU_VERSION" "$PROOT_ARCH"
+printf '\nStarting %s %s with Proot (%s)...\n' "$DISTRO_NAME" "$DISTRO_VERSION" "$PROOT_ARCH"
 PROOT_ARGS=("--rootfs=$ROOTFS_DIR" -0 -w /root)
 for host_mount in /dev /proc /sys; do
   if [[ -d "$host_mount" ]]; then PROOT_ARGS+=(-b "$host_mount"); fi
 done
 PROOT_ARGS+=(--kill-on-exit)
 if [[ ! -x "$ROOTFS_DIR/usr/bin/true" ]]; then
-  say_error "The Ubuntu rootfs is missing /usr/bin/true and cannot be preflighted: $ROOTFS_DIR"
+  say_error "The $DISTRO_NAME rootfs is missing /usr/bin/true and cannot be preflighted: $ROOTFS_DIR"
   exit 1
 fi
 if ! preflight_output="$("$PROOT_BIN" "${PROOT_ARGS[@]}" /usr/bin/true 2>&1)"; then
